@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEXT IT NEWS STUDIO</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101416;color:#fff;font-family:Arial,sans-serif}
+header{height:48px;background:#151c20;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+.brand{font-weight:900;letter-spacing:.5px;color:#fff}.brand b{color:#ff3030}
+main{display:flex;gap:10px;padding:10px;height:calc(100vh - 48px);min-height:300px}
+#stage{position:relative;flex:1;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #30383d}
+video{display:none}canvas{width:100%;height:100%;object-fit:contain;background:#000}
+.panel{width:230px;overflow:auto;background:#1b2328;padding:10px;border-radius:8px}
+button{border:0;border-radius:6px;padding:11px 9px;background:#303d45;color:white;font-weight:bold;margin:4px 0;width:100%}
+button.red{background:#e51f27}button.green{background:#14834c}
+label{display:block;font-size:12px;color:#c7d0d4;margin:10px 0 4px}
+input,textarea{width:100%;padding:9px;border-radius:5px;border:1px solid #53616a;background:#10171b;color:white}
+.small{font-size:11px;color:#aebbc1;line-height:1.5}
+@media(max-width:650px){main{padding:4px;gap:4px}.panel{width:155px;padding:6px}button{font-size:11px;padding:9px 4px}label{font-size:10px}}
+</style>
+</head>
+<body>
+<header><div class="brand">NEXT IT <b>NEWS STUDIO</b></div><div id="status">CAMERA OFF</div></header>
+<main>
+<div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="canvas" width="1280" height="720"></canvas></div>
+<aside class="panel">
+<button class="green" id="start">ক্যামেরা চালু</button>
+<button id="flip">ক্যামেরা পরিবর্তন</button>
+<button class="red" id="record">● রেকর্ড শুরু</button>
+<button id="save" disabled>ভিডিও সেভ করুন</button>
+<label>নিউজ হেডলাইন</label><textarea id="headline" rows="2">এখানে আপনার সংবাদের শিরোনাম</textarea>
+<label>রিপোর্টারের নাম</label><input id="reporter" value="ATAUR ARFIN ASIK">
+<label>পরিচয় / স্থান</label><input id="location" value="বালুয়া হাট, সোনাতলা, বগুড়া">
+<label>নিচের চলমান টিকার</label><input id="ticker" value="সর্বশেষ সংবাদ জানতে NEXT IT NEWS STUDIO-এর সঙ্গে থাকুন">
+<label>LIVE ব্যানার</label><input id="liveText" value="LIVE">
+<label>লোগো (ঐচ্ছিক ছবি)</label><input id="logo" type="file" accept="image/*">
+<p class="small">টিপস: ভালো ফলের জন্য ফোন আড়াআড়ি ধরে ব্যবহার করুন। ভিডিও ওভারলে-সহ রেকর্ড হবে।</p>
+</aside>
+</main>
+<script>
+const v=document.getElementById('video'), c=document.getElementById('canvas'), x=c.getContext('2d');
+let stream=null, recorder=null, chunks=[], blob=null, facing='environment', running=false, logo=null, tickerX=1280;
+const $=id=>document.getElementById(id);
+async function camera(){
+ try{
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:true});
+  v.srcObject=stream; await v.play(); $('status').textContent='CAMERA READY';
+ }catch(e){$('status').textContent='CAMERA ERROR'; alert('ক্যামেরা চালু হয়নি। অনুমতি দিন এবং আবার চেষ্টা করুন। '+e.message)}
+}
+$('start').onclick=camera;
+$('flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';await camera()};
+$('logo').onchange=e=>{const f=e.target.files[0];if(f){logo=new Image();logo.src=URL.createObjectURL(f)}};
+function draw(){
+ const w=c.width,h=c.height;
+ x.fillStyle='#000';x.fillRect(0,0,w,h);
+ if(v.readyState>=2){
+  const scale=Math.max(w/v.videoWidth,h/v.videoHeight), dw=v.videoWidth*scale,dh=v.videoHeight*scale;
+  x.drawImage(v,(w-dw)/2,(h-dh)/2,dw,dh);
+ } else {x.fillStyle='#ddd';x.font='32px Arial';x.fillText('NEXT IT NEWS STUDIO',40,80)}
+ // top LIVE strip
+ x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,w,58);
+ x.fillStyle='#ed2028';x.fillRect(20,12,125,36);x.fillStyle='white';x.font='bold 25px Arial';x.fillText(($('liveText').value||'LIVE').toUpperCase(),32,39);
+ if(logo&&logo.complete){try{x.drawImage(logo,w-105,8,85,45)}catch(e){}}
+ // headline lower third
+ x.fillStyle='rgba(245,245,245,.94)';x.fillRect(0,h-112,w,48);
+ x.fillStyle='#111';x.font='bold 27px sans-serif';x.fillText(($('headline').value||'').slice(0,70),22,h-80);
+ x.fillStyle='#d71920';x.fillRect(0,h-60,190,32);x.fillStyle='white';x.font='bold 23px Arial';x.fillText('JUST IN',18,h-36);
+ x.fillStyle='#111';x.fillRect(190,h-60,w-190,32);x.fillStyle='white';x.font='bold 22px Arial';x.fillText(($('reporter').value||'REPORTER')+'  |  '+($('location').value||''),205,h-36);
+ // ticker
+ x.fillStyle='#e7e7e7';x.fillRect(0,h-28,w,28);x.save();x.beginPath();x.rect(0,h-28,w,28);x.clip();
+ x.fillStyle='#111';x.font='bold 19px sans-serif';const t=$('ticker').value||'';
+ x.fillText(t,tickerX,h-8);tickerX-=2;if(tickerX < -x.measureText(t).width) tickerX=w;x.restore();
+ requestAnimationFrame(draw);
+}
+draw();
+$('record').onclick=()=>{
+ if(!stream){alert('আগে ক্যামেরা চালু করুন');return}
+ if(!running){
+  chunks=[];const out=c.captureStream(30);
+  stream.getAudioTracks().forEach(t=>out.addTrack(t));
+  const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';
+  recorder=new MediaRecorder(out,{mimeType:mime});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{blob=new Blob(chunks,{type:'video/webm'});$('save').disabled=false};
+  recorder.start();running=true;$('record').textContent='■ রেকর্ড বন্ধ';$('status').textContent='● RECORDING';
+ }else{recorder.stop();running=false;$('record').textContent='● রেকর্ড শুরু';$('status').textContent='RECORDING READY'}
+};
+$('save').onclick=()=>{
+ if(!blob)return;
+ const reader=new FileReader();reader.onloadend=()=>AndroidBridge.saveVideo(reader.result,'NEXT_IT_NEWS_'+Date.now()+'.webm');reader.readAsDataURL(blob);
+};
+</script>
+</body></html>
